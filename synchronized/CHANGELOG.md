@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.6.1+1
+## 3.6.1+2
 
 * Documentation: getting started, which lock to use (`GlobalLock` platforms), common mistakes,
   `example/main.dart`, `GlobalLock` dartdoc, synchronized-lock skill update
@@ -13,6 +13,8 @@
 * `GlobalLock` (web): names starting with `-` (reserved by the Web Locks API) now work, requested as
   `synchronized_global_lock:<name>` (every other name keeps its lock name), and a rejected request throws its own
   error instead of a `TimeoutException`
+* `GlobalLock` (web): a `timeout` also works where `AbortSignal.timeout` is missing (Safari before 16): the wait is
+  aborted by an `AbortController` and a timer
 
 ## 3.6.1
 
