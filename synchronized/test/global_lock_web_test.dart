@@ -88,4 +88,37 @@ void main() {
       _locks.delete('request'.toJS);
     }
   });
+
+  test('timeout without AbortSignal.timeout (Safari before 16)', () async {
+    var abortSignal = globalContext['AbortSignal'] as JSObject;
+    var saved = abortSignal['timeout'];
+    abortSignal.delete('timeout'.toJS);
+    try {
+      expect(abortSignal['timeout'], isNull);
+      var name = newGlobalLockName();
+      var holder = await GlobalLock(name).acquire();
+      var stopwatch = Stopwatch()..start();
+      await expectLater(
+        GlobalLock(name).acquire(timeout: const Duration(milliseconds: 300)),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(
+        stopwatch.elapsed,
+        greaterThanOrEqualTo(const Duration(milliseconds: 250)),
+      );
+      await holder.release();
+      // Granted before the timeout: held past it, not aborted.
+      var handle = await GlobalLock(
+        name,
+      ).acquire(timeout: const Duration(milliseconds: 100));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await expectLater(
+        GlobalLock(name).acquire(timeout: Duration.zero),
+        throwsA(isA<TimeoutException>()),
+      );
+      await handle.release();
+    } finally {
+      abortSignal['timeout'] = saved;
+    }
+  });
 }

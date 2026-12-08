@@ -23,11 +23,15 @@ extension type _LockOptions._(JSObject _) implements JSObject {
   external factory _LockOptions({_AbortSignal? signal, bool? ifAvailable});
 }
 
-@JS('AbortSignal')
 extension type _AbortSignal._(JSObject _) implements JSObject {
-  external static _AbortSignal timeout(int milliseconds);
-
   external bool get aborted;
+}
+
+@JS('AbortController')
+extension type _AbortController._(JSObject _) implements JSObject {
+  external factory _AbortController();
+  external _AbortSignal get signal;
+  external void abort();
 }
 
 /// The prefix of the Web Locks name of a lock whose name starts with `-`
@@ -70,7 +74,9 @@ class _GlobalLockWeb with GlobalLockMixin {
     // Called once granted (or with null when not available for an
     // ifAvailable request), the lock is held until the returned promise
     // completes.
+    Timer? abortTimer;
     JSPromise<JSAny?>? callback(JSAny? lock) {
+      abortTimer?.cancel();
       if (lock == null) {
         granted.completeError(globalLockTimeoutException(name, timeout));
         return null;
@@ -88,8 +94,13 @@ class _GlobalLockWeb with GlobalLockMixin {
       signal = null;
       options = _LockOptions(ifAvailable: true);
     } else {
-      signal = _AbortSignal.timeout(timeout.inMilliseconds);
+      // A Dart timer rather than `AbortSignal.timeout`: Safari has Web Locks
+      // since 15.4 but `AbortSignal.timeout` only since 16 (the iPads kept
+      // on iPadOS 15). Aborting only ends a wait, never a lock granted.
+      final controller = _AbortController();
+      signal = controller.signal;
       options = _LockOptions(signal: signal);
+      abortTimer = Timer(timeout, () => controller.abort());
     }
     final request = _locks
         .request(globalLockWebLockName(name), options, callback.toJS)
@@ -98,6 +109,7 @@ class _GlobalLockWeb with GlobalLockMixin {
       request.then<void>(
         (_) {},
         onError: (Object error, StackTrace stackTrace) {
+          abortTimer?.cancel();
           if (!granted.isCompleted) {
             // Aborted by the timeout before being granted; any other
             // rejection (invalid request, insecure context) as is.
