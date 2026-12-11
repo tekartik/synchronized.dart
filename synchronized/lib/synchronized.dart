@@ -86,7 +86,9 @@ abstract class Lock {
   /// If [timeout] is specified, this waits at most that [Duration] to
   /// acquire the lock; [computation] is never called and a [TimeoutException]
   /// is thrown if the lock cannot be acquired in time. If [timeout] is
-  /// `null` (the default), this waits indefinitely.
+  /// `null` (the default), this waits indefinitely. On the web a [timeout]
+  /// longer than a timer can wait (2^31 - 1 ms, about 24.8 days) is treated
+  /// as no timeout.
   ///
   /// Returns a [Future] that completes with the value returned by
   /// [computation] (or its awaited result, if it returns a [Future]) once

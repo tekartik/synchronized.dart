@@ -85,7 +85,9 @@ below). `BasicLock` and `ReentrantLock` are the implementation classes behind
 * With a reentrant lock, every nested `synchronized()` call must be awaited
   **inside** the enclosing computation. Spawning a nested call and letting it
   outlive its parent block throws a `StateError` ("inner synchronized block
-  is spawned outside the block it was started from").
+  is spawned outside the block it was started from") when the lock is free,
+  and runs at the same time as the block holding the lock otherwise (no
+  exclusion, no error).
 * Do not check `lock.locked` and then call `synchronized()` as an optimization.
   `synchronized()` already runs immediately when the lock is free. `locked`,
   `inLock` and `canLock` are for diagnostics and assertions.
@@ -175,15 +177,16 @@ await handle.release();
   Make it specific to the application and the resource.
 * Prefer `synchronized`, which releases the lock when the computation
   completes or throws. After `acquire`, release in a `finally`: an unreleased
-  handle holds the lock until the holder isolate exits (io) or the tab closes
-  (web).
+  handle holds the lock until the holder isolate exits (io; about 10 seconds
+  more when the whole process ends) or the tab closes (web).
 * `timeout` bounds the wait; a `TimeoutException` is thrown when it expires
   (on io its message names the holder pid and the lock file). Without a
   timeout the wait has no limit.
 * io (VM, Flutter mobile and desktop): all the isolates and processes of the
   machine of the same user (a lock file touched every second by a heartbeat
-  isolate; released at once when the holder isolate exits, taken over 10
-  seconds after its holder process died).
+  isolate; released at once when a holder isolate that is not the main one
+  exits, taken over 10 seconds after its holder process ended without
+  releasing it: main returned, `exit`, crash, kill).
 * web (browser, Flutter web): the tabs and workers of the origin (Web Locks
   API, which needs a secure context: https or localhost).
 * node: the current process only (its Web Locks API), not across processes.

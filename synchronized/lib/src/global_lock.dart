@@ -14,10 +14,12 @@ import 'global_lock_memory.dart'
 ///   macOS) or the system temp folder (elsewhere), touched every second by a
 ///   heartbeat isolate, so the lock stays held while the event loop of the
 ///   holder is blocked (synchronous work). The lock is released at once when
-///   the holder isolate exits without releasing it; a waiter takes over a
-///   file it saw untouched for 10 seconds (timed on its own clock, so a clock
-///   change or a suspended machine never breaks a live lock), so a holder
-///   process that died (crash, kill) blocks the others for about 10 seconds.
+///   a holder isolate that is not the main one exits without releasing it.
+///   When the holder process ends without releasing it (its main isolate
+///   returns, `exit`, crash, kill), a waiter takes over the file it saw
+///   untouched for 10 seconds (timed on its own clock, so a clock change or a
+///   suspended machine never breaks a live lock): the others wait about 10
+///   seconds.
 /// * web: across the tabs and workers of the same origin, using the Web Locks
 ///   API (`navigator.locks`); the browser releases it when the tab closes.
 /// * node (its Web Locks API, node 24+): within the current process only
@@ -61,7 +63,8 @@ abstract class GlobalLock {
   /// If [timeout] is specified, this waits at most that [Duration] and throws
   /// a [TimeoutException] if the lock could not be acquired in time
   /// ([Duration.zero] tries once). If [timeout] is `null` (the default), this
-  /// waits indefinitely.
+  /// waits indefinitely. On the web a [timeout] longer than a timer can wait
+  /// (2^31 - 1 ms, about 24.8 days) is treated as no timeout.
   Future<GlobalLockHandle> acquire({Duration? timeout});
 
   /// Runs [computation] holding the lock, released when it completes.
@@ -79,7 +82,8 @@ abstract class GlobalLock {
 ///
 /// Call [release] (in a `finally`) when done: until then the other users of
 /// the lock wait. A handle never released holds the lock until the holder
-/// isolate exits (io) or the tab closes (web).
+/// isolate exits (io; about 10 seconds more when the whole process ends) or
+/// the tab closes (web).
 abstract class GlobalLockHandle {
   /// Releases the lock (once, later calls do nothing).
   Future<void> release();

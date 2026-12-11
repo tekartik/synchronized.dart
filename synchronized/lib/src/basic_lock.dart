@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:synchronized/src/timeout_utils.dart';
 import 'package:synchronized/synchronized.dart';
 
 /// Basic (non-reentrant) lock
@@ -18,6 +19,7 @@ class BasicLock implements Lock {
     FutureOr<T> Function() func, {
     Duration? timeout,
   }) async {
+    timeout = lockWaitTimeout(timeout);
     final prev = last;
     final completer = Completer<void>.sync();
     last = completer.future;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.1+3
+
+* On the web, a lock timeout longer than 24.8 days (2^31 - 1 ms, the browser timer limit) is treated
+  as no timeout instead of firing at once (`Lock`, `GlobalLock`)
+* Documentation: a `GlobalLock` holder process that ends without releasing blocks the others for
+  about 10 s (immediate only when a holder isolate exits); a late inner call of a reentrant lock
+
 ## 3.6.1+2
 
 * Documentation: getting started, which lock to use (`GlobalLock` platforms), common mistakes,

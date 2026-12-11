@@ -75,6 +75,29 @@ void main() {
       await handle.release();
     });
 
+    test('timeout longer than a web timer (25 days)', () async {
+      // A web timer delay is a 32 bit int of milliseconds (24.8 days): a
+      // longer timeout must wait, not fire at once.
+      var name = newGlobalLockName();
+      var handle = await GlobalLock(name).acquire();
+      var acquired = false;
+      Object? error;
+      var future = GlobalLock(name)
+          .synchronized(() {
+            acquired = true;
+          }, timeout: const Duration(days: 25))
+          .catchError((Object e) {
+            error = e;
+          });
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(error, isNull);
+      expect(acquired, isFalse);
+      await handle.release();
+      await future;
+      expect(error, isNull);
+      expect(acquired, isTrue);
+    });
+
     test('timeout zero when free', () async {
       var lock = GlobalLock(newGlobalLockName());
       var handle = await lock.acquire(timeout: Duration.zero);

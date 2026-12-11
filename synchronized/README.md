@@ -187,7 +187,9 @@ await lock.synchronized(() async {
 
 With `Lock()`, the inner call would wait for the outer block, which waits for
 the inner call: a deadlock. With a reentrant lock, await every inner call
-inside the block that started it, otherwise it throws a `StateError`.
+inside the block that started it: an inner call that runs after its block
+ended throws a `StateError` when the lock is free, and runs at the same time as
+the block holding the lock otherwise (no exclusion).
 
 ## Timeout
 
@@ -355,10 +357,11 @@ Platforms:
   run by the same user. The lock is a file created exclusively in `/tmp/synchronized_global_lock_<user>`
   (Linux, macOS, whatever `TMPDIR`) or in the system temp folder (Windows, mobile), touched every second
   by a heartbeat isolate: the lock stays held while the event loop of the holder is blocked (synchronous
-  work), and is released at once when the holder isolate exits without releasing it. A waiter takes over
-  a file it saw untouched for 10 seconds (timed on its own clock, so a clock change or a suspended machine
-  never breaks a live lock), so a holder process that died (crash, kill) blocks the others for about 10
-  seconds, and nothing outside this folder can hold the lock.
+  work), and is released at once when a holder isolate that is not the main one exits without releasing
+  it. When the holder process ends without releasing it (its main isolate returns, `exit`, crash, kill), a
+  waiter takes over the file it saw untouched for 10 seconds (timed on its own clock, so a clock change or
+  a suspended machine never breaks a live lock): the others wait about 10 seconds. Nothing outside this
+  folder can hold the lock.
 * web: shared by the tabs and workers of the same origin, using the
   [Web Locks API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API); released when the
   tab closes.

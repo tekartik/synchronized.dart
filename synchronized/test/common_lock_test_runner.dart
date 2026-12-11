@@ -73,6 +73,33 @@ void lockMain(LockFactory lockFactory) {
     });
 
     group('timeout', () {
+      test('longer than a web timer (25 days)', () async {
+        // A web timer delay is a 32 bit int of milliseconds (24.8 days): a
+        // longer timeout must wait, not fire at once.
+        final lock = newLock();
+        final completer = Completer<void>();
+        final future = lock.synchronized(() async {
+          await completer.future;
+        });
+        var ran = false;
+        Object? error;
+        final waiter = lock
+            .synchronized(() {
+              ran = true;
+            }, timeout: const Duration(days: 25))
+            .catchError((Object e) {
+              error = e;
+            });
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(error, isNull);
+        expect(ran, isFalse);
+        completer.complete();
+        await future;
+        await waiter;
+        expect(error, isNull);
+        expect(ran, isTrue);
+      });
+
       test('1_ms', () async {
         final lock = newLock();
         final completer = Completer<void>();

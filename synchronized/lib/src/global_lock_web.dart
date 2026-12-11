@@ -3,6 +3,7 @@ import 'dart:js_interop';
 
 import 'global_lock.dart';
 import 'global_lock_memory.dart';
+import 'timeout_utils.dart';
 
 @JS('navigator')
 external _Navigator? get _navigator;
@@ -68,6 +69,7 @@ class _GlobalLockWeb with GlobalLockMixin {
 
   @override
   Future<GlobalLockHandle> acquire({Duration? timeout}) async {
+    final waitTimeout = lockWaitTimeout(timeout);
     final granted = Completer<void>();
     final released = Completer<void>();
 
@@ -87,10 +89,10 @@ class _GlobalLockWeb with GlobalLockMixin {
 
     final _AbortSignal? signal;
     final _LockOptions options;
-    if (timeout == null) {
+    if (waitTimeout == null) {
       signal = null;
       options = _LockOptions();
-    } else if (timeout <= Duration.zero) {
+    } else if (waitTimeout <= Duration.zero) {
       signal = null;
       options = _LockOptions(ifAvailable: true);
     } else {
@@ -100,7 +102,7 @@ class _GlobalLockWeb with GlobalLockMixin {
       final controller = _AbortController();
       signal = controller.signal;
       options = _LockOptions(signal: signal);
-      abortTimer = Timer(timeout, () => controller.abort());
+      abortTimer = Timer(waitTimeout, () => controller.abort());
     }
     final request = _locks
         .request(globalLockWebLockName(name), options, callback.toJS)
